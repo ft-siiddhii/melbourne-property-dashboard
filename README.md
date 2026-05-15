@@ -85,13 +85,13 @@ Displays Random Forest prediction results and model performance metrics.
 ![Suburb Insights](screenshots/suburb_insights.png)
 
 ### Property Type Analysis
-![Property Type Analysis](screenshots/property_type.png)
+![Property Type Analysis](screenshots/property_type_analysis.png)
 
 ### Map View
 ![Map View](screenshots/map_view.png)
 
 ### ML Model Insights
-![ML Model Insights](screenshots/ml_model.png)
+![ML Model Insights](screenshots/ml_model_insights.png)
 
 ---
 
