@@ -1,0 +1,210 @@
+---
+title: "Melbourne Property Investment Dashboard"
+format: html
+editor: visual
+---
+
+```{r}
+library(tidyverse)
+
+housing <- read_csv("data/raw/Melbourne_housing_FULL.csv")
+
+dim(housing)
+glimpse(housing)
+head(housing)
+```
+```{r}
+
+# Missing values check
+
+colSums(is.na(housing))
+```
+
+```{r}
+# Remove rows where Price is missing
+housing_clean <- housing %>%
+  filter(!is.na(Price))
+
+# Check new dimensions
+dim(housing_clean)
+```
+
+
+```{r}
+library(ggplot2)
+
+ggplot(housing_clean, aes(x = Price)) +
+  geom_histogram(bins = 50, fill = "steelblue", color = "white") +
+  scale_x_continuous(labels = scales::comma) +
+  labs(
+    title = "Distribution of Melbourne Property Prices",
+    x = "Property Price",
+    y = "Number of Properties"
+  ) +
+  theme_minimal()
+```
+## Insights from Property Price Distribution
+
+The histogram shows that Melbourne property prices are heavily right-skewed, with most properties concentrated below AUD 1.5 million and a small number of premium properties extending into much higher price ranges. This suggests strong variation in housing affordability across suburbs.
+
+```{r}
+ggplot(housing_clean, aes(x = Distance, y = Price)) +
+  geom_point(alpha = 0.4, color = "darkblue") +
+  geom_smooth(method = "lm", color = "red", se = FALSE) +
+  scale_y_continuous(labels = scales::comma) +
+  labs(
+    title = "Distance from CBD vs Property Price",
+    x = "Distance from CBD (km)",
+    y = "Property Price"
+  ) +
+  theme_minimal()
+```
+## Distance from CBD and Property Prices
+
+The scatter plot shows a clear negative relationship between distance from Melbourne CBD and property prices. Properties located closer to the city centre generally command higher prices, while prices tend to decrease as distance increases. The variability in prices near the CBD also suggests that location alone does not determine value, highlighting the influence of other property characteristics such as land size, rooms, and property type.
+
+
+```{r}
+ggplot(housing_clean, aes(x = Type, y = Price, fill = Type)) +
+  geom_boxplot() +
+  scale_y_continuous(labels = scales::comma) +
+  labs(
+    title = "Property Price by Property Type",
+    x = "Property Type",
+    y = "Price"
+  ) +
+  theme_minimal()
+```
+## Property Type and Price
+
+The boxplot shows clear price differences across property types in Melbourne. Houses generally have the highest median prices and the greatest variability, reflecting the presence of both standard residential homes and high-end luxury properties. Units are comparatively more affordable with a narrower price distribution, while townhouses fall between the two categories.
+
+
+```{r}
+top_suburbs <- housing_clean %>%
+  group_by(Suburb) %>%
+  summarise(
+    median_price = median(Price, na.rm = TRUE)
+  ) %>%
+  arrange(desc(median_price)) %>%
+  slice_head(n = 10)
+
+ggplot(top_suburbs,
+       aes(x = reorder(Suburb, median_price),
+           y = median_price)) +
+  geom_col(fill = "darkgreen") +
+  coord_flip() +
+  scale_y_continuous(labels = scales::comma) +
+  labs(
+    title = "Top 10 Most Expensive Melbourne Suburbs",
+    x = "Suburb",
+    y = "Median Property Price"
+  ) +
+  theme_minimal()
+```
+
+## Most Expensive Melbourne Suburbs
+
+The analysis shows that premium suburbs such as Canterbury, Malvern, and Middle Park have the highest median property prices in Melbourne. These suburbs are generally located closer to the CBD and are associated with higher-income residential areas, strong amenities, and established infrastructure. The results highlight significant geographic variation in Melbourne's housing market.
+
+```{r}
+# Select useful columns for ML
+
+model_data <- housing_clean %>%
+  select(
+    Price,
+    Rooms,
+    Distance,
+    Bathroom,
+    Car,
+    Landsize,
+    BuildingArea,
+    YearBuilt,
+    Type,
+    Regionname
+  )
+
+# Remove remaining missing values
+model_data <- na.omit(model_data)
+
+# Check dimensions
+dim(model_data)
+
+head(model_data)
+```
+
+```{r}
+library(caret)
+
+set.seed(123)
+
+train_index <- createDataPartition(model_data$Price,
+                                   p = 0.8,
+                                   list = FALSE)
+
+train_data <- model_data[train_index, ]
+test_data  <- model_data[-train_index, ]
+
+dim(train_data)
+dim(test_data)
+```
+
+```{r}
+
+library(randomForest)
+
+# Train Random Forest model
+rf_model <- randomForest(
+  Price ~ .,
+  data = train_data,
+  ntree = 100
+)
+
+# Print model summary
+rf_model
+```
+
+```{r}
+# Generate predictions
+predictions <- predict(rf_model, test_data)
+
+# Compare predictions vs actual
+results <- data.frame(
+  Actual = test_data$Price,
+  Predicted = predictions
+)
+
+head(results)
+```
+
+```{r}
+# Model performance metrics
+
+rmse <- sqrt(mean((results$Actual - results$Predicted)^2))
+
+mae <- mean(abs(results$Actual - results$Predicted))
+
+rmse
+mae
+```
+
+```{r}
+ggplot(results, aes(x = Actual, y = Predicted)) +
+  geom_point(alpha = 0.5, color = "darkred") +
+  geom_abline(slope = 1, intercept = 0,
+              color = "blue", linetype = "dashed") +
+  scale_x_continuous(labels = scales::comma) +
+  scale_y_continuous(labels = scales::comma) +
+  labs(
+    title = "Actual vs Predicted Property Prices",
+    x = "Actual Prices",
+    y = "Predicted Prices"
+  ) +
+  theme_minimal()
+```
+
+
+## Actual vs Predicted Property Prices
+
+The scatter plot compares actual property prices against the prices predicted by the Random Forest model. Most predictions cluster close to the diagonal reference line, indicating that the model captures pricing patterns reasonably well. Prediction accuracy is strongest for mid-range properties, while higher-priced luxury properties show greater variability and prediction error due to their unique characteristics.
+
