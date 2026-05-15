@@ -163,5 +163,5 @@ melb_property_dashboard/
 
 Siddhi Jadhav
 
-Master of Data Science
+Master of Business Analytics
 Monash University
